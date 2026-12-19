@@ -5,6 +5,7 @@ import { DeviceRequired } from "../components/ui/DeviceRequired";
 import { SettingsPage } from "../components/ui/SettingsPage";
 import { SettingsSection } from "../components/ui/SettingsSection";
 import type { DeviceSettingsActions } from "../hooks/useDeviceSettings";
+import { useI18n, type TranslationKey } from "../i18n";
 import { DIGITAL_FILTERS, type G6Settings } from "../types/g6";
 
 interface DevicePageProps {
@@ -14,45 +15,50 @@ interface DevicePageProps {
 }
 
 export function DevicePage({ settings, actions, onGoToStatus }: DevicePageProps) {
+  const { t } = useI18n();
   return (
     <>
       <DeviceRequired settings={settings} onGoToStatus={onGoToStatus}>
         {settings && (
           <SettingsPage>
-            <SettingsSection title="Playback">
+            <SettingsSection title={t("device.playback")}>
               <ToggleControl
-                label="Direct mode"
-                description="Skips SBX and the EQ for untouched, bit-perfect sound. The G6 reconnects when you switch it."
+                label={t("device.directMode")}
+                description={t("device.directModeDesc")}
                 checked={settings.direct_mode}
                 onChange={(enabled) => actions.setDeviceFlag("direct_mode", enabled)}
               />
               <ToggleControl
-                label="S/PDIF-out direct"
-                description="Sends untouched digital sound to the optical out, e.g. for an external DAC or receiver. Speakers only."
+                label={t("device.spdifDirect")}
+                description={t("device.spdifDirectDesc")}
                 checked={settings.spdif_out_direct}
                 onChange={(enabled) => actions.setDeviceFlag("spdif_out_direct", enabled)}
               />
             </SettingsSection>
 
-            <SettingsSection title="DAC">
-            <SelectControl
-              label="Filter"
-              description="How the DAC smooths the digital signal. Subtle; Natural is a good default."
-              value={settings.digital_filter}
-              options={DIGITAL_FILTERS}
-              onChange={actions.setDacFilter}
-            />
+            <SettingsSection title={t("device.dac")}>
+              <SelectControl
+                label={t("device.filter")}
+                description={t("device.filterDesc")}
+                value={settings.digital_filter}
+                options={DIGITAL_FILTERS.map(({ id }) => ({
+                  id,
+                  name: t(`device.filter.${id}.name` as TranslationKey),
+                  description: t(`device.filter.${id}.desc` as TranslationKey),
+                }))}
+                onChange={actions.setDacFilter}
+              />
             </SettingsSection>
 
-            <SettingsSection title="Lighting">
+            <SettingsSection title={t("device.lighting")}>
               <ToggleControl
-                label="Lighting"
-                description="The G6's logo light."
+                label={t("device.lightingToggle")}
+                description={t("device.lightingDesc")}
                 checked={settings.lighting.enabled}
                 onChange={actions.setLightingEnabled}
               />
               <ColorControl
-                label="Colour"
+                label={t("device.colour")}
                 color={settings.lighting.color}
                 onChange={actions.setLightingColor}
                 disabled={!settings.lighting.enabled}

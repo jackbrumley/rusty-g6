@@ -5,22 +5,27 @@
 //! (KDE Plasma, Cinnamon, GNOME with the AppIndicator extension) send
 //! `Activate` on left click, matching Windows.
 
-use super::{handle_menu_item, show_main_window, TrayMenuItem, TrayOutputState};
+use super::{
+    handle_menu_item, handle_profile_item, no_profiles_label, profiles_menu_label,
+    show_main_window, TrayMenuItem, TrayOutputState, TrayProfileItem,
+};
 use crate::app::identity::APP_ID;
-use ksni::menu::StandardItem;
+use ksni::menu::{CheckmarkItem, StandardItem, SubMenu};
 use ksni::{Handle, Icon, MenuItem, Tray, TrayMethods};
 use std::sync::OnceLock;
 
 /// The watcher that tray hosts run and StatusNotifierItems register with.
 const WATCHER_BUS_NAME: &str = "org.kde.StatusNotifierWatcher";
 
-/// The published tray, kept so the output item can be relabeled.
+/// The published tray, kept so the output item and profiles submenu can update.
 static TRAY: OnceLock<Handle<RustyG6Tray>> = OnceLock::new();
 
 struct RustyG6Tray {
     app_handle: tauri::AppHandle,
     icon: Icon,
     output: TrayOutputState,
+    profiles: Vec<TrayProfileItem>,
+    language: String,
 }
 
 impl Tray for RustyG6Tray {
@@ -41,20 +46,77 @@ impl Tray for RustyG6Tray {
     }
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
-        TrayMenuItem::ALL
-            .into_iter()
-            .map(|item| {
-                StandardItem {
-                    label: item.label(self.output).to_string(),
-                    enabled: item.enabled(self.output),
-                    activate: Box::new(move |tray: &mut Self| {
-                        handle_menu_item(&tray.app_handle, item)
-                    }),
-                    ..Default::default()
-                }
-                .into()
-            })
-            .collect()
+        let mut items: Vec<MenuItem<Self>> = Vec::with_capacity(4);
+        let open = TrayMenuItem::Open;
+        items.push(
+            StandardItem {
+                label: open.label(self.output, &self.language).to_string(),
+                enabled: open.enabled(self.output),
+                activate: Box::new(move |tray: &mut Self| handle_menu_item(&tray.app_handle, open)),
+                ..Default::default()
+            }
+            .into(),
+        );
+
+        let switch_output = TrayMenuItem::SwitchOutput;
+        items.push(
+            StandardItem {
+                label: switch_output.label(self.output, &self.language).to_string(),
+                enabled: switch_output.enabled(self.output),
+                activate: Box::new(move |tray: &mut Self| {
+                    handle_menu_item(&tray.app_handle, switch_output)
+                }),
+                ..Default::default()
+            }
+            .into(),
+        );
+
+        let connected = self.output != TrayOutputState::Disconnected;
+        let submenu: Vec<MenuItem<Self>> = if self.profiles.is_empty() {
+            vec![StandardItem {
+                label: no_profiles_label(&self.language).to_string(),
+                enabled: false,
+                ..Default::default()
+            }
+            .into()]
+        } else {
+            self.profiles
+                .iter()
+                .map(|profile| {
+                    let profile_id = profile.id.clone();
+                    CheckmarkItem {
+                        label: profile.name.clone(),
+                        checked: profile.active,
+                        enabled: connected,
+                        activate: Box::new(move |tray: &mut Self| {
+                            handle_profile_item(&tray.app_handle, profile_id.clone())
+                        }),
+                        ..Default::default()
+                    }
+                    .into()
+                })
+                .collect()
+        };
+        items.push(
+            SubMenu {
+                label: profiles_menu_label(&self.language).to_string(),
+                submenu,
+                ..Default::default()
+            }
+            .into(),
+        );
+
+        let quit = TrayMenuItem::Quit;
+        items.push(
+            StandardItem {
+                label: quit.label(self.output, &self.language).to_string(),
+                enabled: quit.enabled(self.output),
+                activate: Box::new(move |tray: &mut Self| handle_menu_item(&tray.app_handle, quit)),
+                ..Default::default()
+            }
+            .into(),
+        );
+        items
     }
 }
 
@@ -71,6 +133,8 @@ pub fn spawn(app_handle: &tauri::AppHandle, icon: &tauri::image::Image<'_>) {
             data: rgba_to_argb(icon.rgba()),
         },
         output: TrayOutputState::Disconnected,
+        profiles: Vec::new(),
+        language: "en".to_string(),
     };
     let app_handle = app_handle.clone();
     tauri::async_runtime::spawn(async move {
@@ -86,10 +150,20 @@ pub fn spawn(app_handle: &tauri::AppHandle, icon: &tauri::image::Image<'_>) {
     });
 }
 
-/// Relabels the output item; ksni re-sends the menu to the tray host.
-pub async fn set_output_state(output: TrayOutputState) {
+/// Relabels the output item and rebuilds the profiles submenu.
+pub async fn set_tray_state(
+    output: TrayOutputState,
+    profiles: Vec<TrayProfileItem>,
+    language: String,
+) {
     if let Some(handle) = TRAY.get() {
-        handle.update(|tray| tray.output = output).await;
+        handle
+            .update(|tray| {
+                tray.output = output;
+                tray.profiles = profiles;
+                tray.language = language;
+            })
+            .await;
     }
 }
 

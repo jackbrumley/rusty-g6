@@ -1,20 +1,22 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { IS_LINUX } from "../app/platform";
+import { translate, type Language } from "../i18n";
 import type { AppSettings, MicLevel, MicMonitoring, RecordingSource, ToastType } from "../types/g6";
 
 export type Mixer = ReturnType<typeof useMixer>;
 
-/// The G6's ALSA mixer settings on Linux: the recording source, the mic
-/// level and mic monitoring. The backend stores both and keeps them applied; it reports
-/// trouble with a "mixer-error" event.
-export function useMixer(showToast: (message: string, type: ToastType, durationMs?: number) => void) {
+export function useMixer(
+  showToast: (message: string, type: ToastType, durationMs?: number) => void,
+  language: Language
+) {
   const [recordingSource, setRecordingSourceState] = useState<RecordingSource | null>(null);
   const [micLevel, setMicLevelState] = useState<MicLevel | null>(null);
   const [micMonitoring, setMicMonitoringState] = useState<MicMonitoring | null>(null);
+  const languageRef = useRef(language);
+  languageRef.current = language;
 
-  // Read from the card each time: the controls show what the G6 holds.
   const loadMixerState = () => {
     invoke<MicLevel>("get_mic_level")
       .then(setMicLevelState)
@@ -30,11 +32,12 @@ export function useMixer(showToast: (message: string, type: ToastType, durationM
     }
     invoke<RecordingSource>("get_recording_source")
       .then(setRecordingSourceState)
-      .catch((error) => showToast(`Failed to read the recording source: ${error}`, "error", 4000));
+      .catch((error) =>
+        showToast(translate(languageRef.current, "toast.mixerReadSourceFailed", { error: String(error) }), "error", 4000)
+      );
     loadMixerState();
 
     const unlistenError = listen<string>("mixer-error", (event) => showToast(event.payload, "error", 8000));
-    // The G6's sound card comes and goes with the device.
     const unlistenDevice = listen("device-update", loadMixerState);
     return () => {
       unlistenError.then((unlisten) => unlisten());
@@ -48,7 +51,7 @@ export function useMixer(showToast: (message: string, type: ToastType, durationM
       setRecordingSourceState(updated.recording_source);
     } catch (error) {
       console.error("Failed to set the recording source:", error);
-      showToast(`Failed to set the recording source: ${error}`, "error", 4000);
+      showToast(translate(language, "toast.mixerSetSourceFailed", { error: String(error) }), "error", 4000);
     }
   };
 
@@ -57,16 +60,18 @@ export function useMixer(showToast: (message: string, type: ToastType, durationM
       setMicLevelState(await invoke<MicLevel>("set_mic_level", { levelDb }));
     } catch (error) {
       console.error("Failed to set the mic level:", error);
-      showToast(`Failed to set the mic level: ${error}`, "error", 4000);
+      showToast(translate(language, "toast.mixerSetMicLevelFailed", { error: String(error) }), "error", 4000);
     }
   };
 
   const setMicMonitoring = async (enabled: boolean, levelDb: number) => {
     try {
-      setMicMonitoringState(await invoke<MicMonitoring>("set_mic_monitoring", { choice: { enabled, level_db: levelDb } }));
+      setMicMonitoringState(
+        await invoke<MicMonitoring>("set_mic_monitoring", { choice: { enabled, level_db: levelDb } })
+      );
     } catch (error) {
       console.error("Failed to set mic monitoring:", error);
-      showToast(`Failed to set mic monitoring: ${error}`, "error", 4000);
+      showToast(translate(language, "toast.mixerSetMonitoringFailed", { error: String(error) }), "error", 4000);
     }
   };
 

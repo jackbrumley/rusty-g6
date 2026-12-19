@@ -208,13 +208,13 @@ body {
    (after Voquill). */
 .tab-button {
   flex: 1;
-  padding: 10px 16px 9px;
+  padding: 10px 8px 9px;
   background: transparent;
   color: var(--text-muted);
   border: none;
   cursor: pointer;
   font: inherit;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 500;
   transition: color 0.15s ease;
 }
@@ -227,7 +227,7 @@ body {
 .tab-indicator {
   position: absolute;
   bottom: -1px;
-  width: 72px;
+  width: 58px;
   height: 3px;
   border-radius: 2px;
   background: var(--accent-bar);

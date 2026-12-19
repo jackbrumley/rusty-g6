@@ -13,6 +13,8 @@ use std::path::PathBuf;
 pub struct AppSettings {
     /// Closing the window parks it in the tray instead of quitting.
     pub close_to_tray: bool,
+    /// UI and tray language (`"en"` or `"zh-CN"`).
+    pub language: String,
     /// One of `session_log::LOG_LEVELS`, chosen in Settings -> Debug.
     pub log_level: String,
     /// The G6 recording source Rusty G6 keeps selected (Linux only; on
@@ -29,12 +31,17 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             close_to_tray: true,
+            language: "en".to_string(),
             log_level: "info".to_string(),
             recording_source: RecordingSource::ExternalMic,
             mic_level_db: None,
             mic_monitoring: None,
         }
     }
+}
+
+pub fn is_supported_language(language: &str) -> bool {
+    matches!(language, "en" | "zh-CN")
 }
 
 pub fn settings_path() -> Result<PathBuf, String> {
@@ -67,6 +74,7 @@ mod tests {
         assert!(AppSettings::default().close_to_tray);
         let existing = parse(r#"{"close_to_tray": false}"#).unwrap();
         assert!(!existing.close_to_tray);
+        assert_eq!(existing.language, "en");
         assert_eq!(existing.log_level, "info");
         assert_eq!(existing.recording_source, RecordingSource::ExternalMic);
         assert_eq!(parse("{}").unwrap(), AppSettings::default());
@@ -76,6 +84,7 @@ mod tests {
     fn settings_round_trip() {
         let settings = AppSettings {
             close_to_tray: false,
+            language: "zh-CN".to_string(),
             log_level: "debug".to_string(),
             recording_source: RecordingSource::LineIn,
             mic_level_db: Some(4.5),

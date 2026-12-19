@@ -10,18 +10,11 @@ import { SettingsSection } from "../components/ui/SettingsSection";
 import { IS_LINUX } from "../app/platform";
 import type { DeviceSettingsActions } from "../hooks/useDeviceSettings";
 import type { Mixer } from "../hooks/useMixer";
+import { useI18n, type TranslationKey } from "../i18n";
 import { MIC_SWITCHES, RECORDING_SOURCES, type G6Settings, type VoiceMorph } from "../types/g6";
 
 const VOICE_MORPH_OFF = "off";
 
-/// The Voice dropdown: Off, then every preset.
-const VOICE_MORPH_CHOICES = [
-  { id: VOICE_MORPH_OFF, name: "Off", description: "Your own voice." },
-  ...VOICE_MORPH_PRESETS,
-];
-
-/// The dropdown's value for the G6's voice morph: Off, a preset, or `null`
-/// (shown as Custom) when its values match no preset.
 function voiceMorphChoice(voiceMorph: VoiceMorph): string | null {
   if (!voiceMorph.enabled) {
     return VOICE_MORPH_OFF;
@@ -36,38 +29,44 @@ interface MicPageProps {
   onGoToStatus: () => void;
 }
 
-export function MicPage({
-  settings,
-  mixer,
-  actions,
-  onGoToStatus,
-}: MicPageProps) {
+export function MicPage({ settings, mixer, actions, onGoToStatus }: MicPageProps) {
+  const { t } = useI18n();
+  const voiceChoices = [
+    { id: VOICE_MORPH_OFF, name: t("mic.voice.off.name"), description: t("mic.voice.off.desc") },
+    ...VOICE_MORPH_PRESETS.map((preset) => ({
+      id: preset.id,
+      name: t(`mic.voice.${preset.id}.name` as TranslationKey),
+      description: t(`mic.voice.${preset.id}.desc` as TranslationKey),
+    })),
+  ];
+
   return (
     <>
       <DeviceRequired settings={settings} onGoToStatus={onGoToStatus}>
         {settings && (
           <SettingsPage>
-            <SettingsSection title="Input">
+            <SettingsSection title={t("mic.input")}>
               {IS_LINUX ? (
                 <SelectControl
-                  label="Source"
-                  description="What the G6 records. Kept after reboots and replugs."
+                  label={t("mic.source")}
+                  description={t("mic.sourceDesc")}
                   value={mixer.recordingSource}
-                  placeholder="Loading..."
-                  options={RECORDING_SOURCES}
+                  placeholder={t("common.loading")}
+                  options={RECORDING_SOURCES.map(({ id }) => ({
+                    id,
+                    name: t(`mic.source.${id}` as TranslationKey),
+                  }))}
                   onChange={mixer.setRecordingSource}
                   disabled={mixer.recordingSource === null}
                 />
               ) : (
-                <p class="info-note">
-                  Windows selects the G6 recording source itself.
-                </p>
+                <p class="info-note">{t("mic.windowsSourceNote")}</p>
               )}
               {IS_LINUX && mixer.micLevel && (
                 <SliderControl
-                  label="Mic level"
+                  label={t("mic.level")}
                   value={mixer.micLevel.level_db}
-                  description="Your mic's volume. Raise this before adding boost."
+                  description={t("mic.levelDesc")}
                   min={mixer.micLevel.min_db}
                   max={mixer.micLevel.max_db}
                   step={1}
@@ -76,32 +75,30 @@ export function MicPage({
                 />
               )}
               <SliderControl
-                label="Mic boost"
+                label={t("mic.boost")}
                 value={settings.microphone_boost_db ?? 0}
                 disabled={settings.microphone_boost_db === null}
-                description="Extra gain for quiet mics. Also raises background noise."
+                description={t("mic.boostDesc")}
                 min={0}
                 max={30}
                 step={10}
                 onChange={actions.setMicrophoneBoost}
                 formatValue={(dbValue) =>
-                  settings.microphone_boost_db === null
-                    ? "Unknown"
-                    : `+${dbValue} dB`
+                  settings.microphone_boost_db === null ? t("common.unknown") : `+${dbValue} dB`
                 }
               />
             </SettingsSection>
 
             {IS_LINUX && mixer.micMonitoring && (
-              <SettingsSection title="Monitoring">
+              <SettingsSection title={t("mic.monitoring")}>
                 <ToggleControl
-                  label="Hear yourself"
-                  description="Plays your mic in your headphones or speakers."
+                  label={t("mic.hearYourself")}
+                  description={t("mic.hearYourselfDesc")}
                   checked={mixer.micMonitoring.enabled}
                   onChange={(enabled) => mixer.setMicMonitoring(enabled, mixer.micMonitoring!.level_db)}
                 />
                 <SliderControl
-                  label="Level"
+                  label={t("mic.monitoringLevel")}
                   value={mixer.micMonitoring.level_db}
                   min={mixer.micMonitoring.min_db}
                   max={mixer.micMonitoring.max_db}
@@ -113,34 +110,34 @@ export function MicPage({
               </SettingsSection>
             )}
 
-            <SettingsSection title="Processing">
+            <SettingsSection title={t("mic.processing")}>
               <EffectControl
-                name="Noise reduction"
-                description="Removes steady background noise, like fans."
+                name={t("mic.noiseReduction")}
+                description={t("mic.noiseReductionDesc")}
                 enabled={settings.mic_processing.noise_reduction}
                 level={settings.mic_processing.noise_reduction_level}
-                onToggle={(enabled) =>
-                  actions.setMicSwitch("noise_reduction", enabled)
-                }
+                onToggle={(enabled) => actions.setMicSwitch("noise_reduction", enabled)}
                 onLevelChange={actions.setNoiseReductionLevel}
               />
               {MIC_SWITCHES.map((micSwitch) => (
                 <ToggleControl
                   key={micSwitch.id}
-                  label={micSwitch.name}
-                  description={micSwitch.description}
+                  label={t(`mic.switch.${micSwitch.id}.name` as TranslationKey)}
+                  description={t(`mic.switch.${micSwitch.id}.desc` as TranslationKey)}
                   checked={settings.mic_processing[micSwitch.id]}
-                  onChange={(enabled) =>
-                    actions.setMicSwitch(micSwitch.id, enabled)
-                  }
+                  onChange={(enabled) => actions.setMicSwitch(micSwitch.id, enabled)}
                 />
               ))}
               <SelectControl
-                label="Mic EQ preset"
-                description="Creative's voice presets for the mic EQ."
+                label={t("mic.eqPreset")}
+                description={t("mic.eqPresetDesc")}
                 value={matchingMicPreset(settings.mic_processing.equalizer_gains_db)?.id ?? null}
-                placeholder="Custom"
-                options={MIC_EQ_PRESETS}
+                placeholder={t("common.custom")}
+                options={MIC_EQ_PRESETS.map((preset) => ({
+                  id: preset.id,
+                  name: t(`mic.eqPreset.${preset.id}.name` as TranslationKey),
+                  description: t(`mic.eqPreset.${preset.id}.desc` as TranslationKey),
+                }))}
                 onChange={(id) => {
                   const preset = MIC_EQ_PRESETS.find((candidate) => candidate.id === id);
                   if (preset) {
@@ -151,20 +148,19 @@ export function MicPage({
               />
             </SettingsSection>
 
-            <SettingsSection title="Voice morph">
+            <SettingsSection title={t("mic.voiceMorph")}>
               <SelectControl
-                label="Voice"
-                description="Changes how others hear you. Turn on Hear yourself to try it."
+                label={t("mic.voice")}
+                description={t("mic.voiceDesc")}
                 value={voiceMorphChoice(settings.mic_processing.voice_morph)}
-                placeholder="Custom"
-                options={VOICE_MORPH_CHOICES}
+                placeholder={t("common.custom")}
+                options={voiceChoices}
                 onChange={async (id) => {
                   const preset = VOICE_MORPH_PRESETS.find((candidate) => candidate.id === id);
                   if (!preset) {
                     await actions.setVoiceMorphEnabled(false);
                     return;
                   }
-                  // The voice first, so switching on never plays the old one.
                   if ((await actions.setVoiceMorphValues(preset.values)) && !settings.mic_processing.voice_morph.enabled) {
                     await actions.setVoiceMorphEnabled(true);
                   }
