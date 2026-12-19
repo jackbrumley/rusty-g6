@@ -1,12 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "preact/hooks";
+import { useI18n } from "../../i18n";
 import { SelectControl } from "../controls/SelectControl";
 import { InfoRow } from "../ui/InfoRow";
 import { SettingsSection } from "../ui/SettingsSection";
 import type { SystemInfo, ToastType } from "../../types/g6";
-
-// The Logs and System info sections in Settings (App Standard section 4). Bug reports
-// ask for "Copy log" plus "System info".
 
 const LOG_LEVELS = ["error", "warn", "info", "debug", "trace"] as const;
 
@@ -25,26 +23,27 @@ const systemInfoText = (info: SystemInfo) =>
   ].join("\n");
 
 export function LogsBlock({ showToast }: LogsBlockProps) {
+  const { t } = useI18n();
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
   const [logLevel, setLogLevel] = useState("info");
 
   useEffect(() => {
     invoke<SystemInfo>("get_system_info")
       .then(setSystemInfo)
-      .catch((error) => showToast(`Failed to read system info: ${error}`, "error"));
+      .catch((error) => showToast(t("toast.readSysInfoFailed", { error: String(error) }), "error"));
     invoke<string>("get_log_level")
       .then(setLogLevel)
-      .catch((error) => showToast(`Failed to read the log level: ${error}`, "error"));
+      .catch((error) => showToast(t("toast.readLogLevelFailed", { error: String(error) }), "error"));
   }, []);
 
-  const run = async (action: string, command: string, success?: string) => {
+  const run = async (action: string, command: string, successKey?: "toast.logCopied") => {
     try {
       await invoke(command);
-      if (success) {
-        showToast(success, "success");
+      if (successKey) {
+        showToast(t(successKey), "success");
       }
     } catch (error) {
-      showToast(`Failed to ${action}: ${error}`, "error");
+      showToast(t("toast.logsActionFailed", { action, error: String(error) }), "error");
     }
   };
 
@@ -54,9 +53,9 @@ export function LogsBlock({ showToast }: LogsBlockProps) {
     }
     try {
       await invoke("plugin:clipboard-manager|write_text", { text: systemInfoText(systemInfo) });
-      showToast("System info copied to clipboard.", "success");
+      showToast(t("toast.sysInfoCopied"), "success");
     } catch (error) {
-      showToast(`Failed to copy system info: ${error}`, "error");
+      showToast(t("toast.copySysInfoFailed", { error: String(error) }), "error");
     }
   };
 
@@ -64,40 +63,40 @@ export function LogsBlock({ showToast }: LogsBlockProps) {
     try {
       setLogLevel(await invoke<string>("set_log_level", { level }));
     } catch (error) {
-      showToast(`Failed to set the log level: ${error}`, "error");
+      showToast(t("toast.setLogLevelFailed", { error: String(error) }), "error");
     }
   };
 
   return (
     <>
-      <SettingsSection title="Logs">
+      <SettingsSection title={t("logs.title")}>
         <SelectControl
-          label="Log level"
+          label={t("logs.level")}
           value={logLevel}
           options={LOG_LEVELS.map((level) => ({ id: level, name: level }))}
           onChange={changeLogLevel}
         />
-        <InfoRow label="Session log">
+        <InfoRow label={t("logs.sessionLog")}>
           <button
-            onClick={() => run("copy the log", "copy_session_log", "Session log copied to clipboard.")}
+            onClick={() => run("copy the log", "copy_session_log", "toast.logCopied")}
             class="btn-compact"
           >
-            Copy
+            {t("logs.copy")}
           </button>
           <button onClick={() => run("open the log", "open_session_log")} class="btn-compact">
-            Open
+            {t("logs.open")}
           </button>
           <button onClick={() => run("open the log folder", "open_log_folder")} class="btn-compact">
-            Folder
+            {t("logs.folder")}
           </button>
         </InfoRow>
       </SettingsSection>
 
-      <SettingsSection title="System info">
-        <pre class="system-info-text">{systemInfo ? systemInfoText(systemInfo) : "Loading..."}</pre>
-        <InfoRow label="For bug reports">
+      <SettingsSection title={t("logs.systemInfo")}>
+        <pre class="system-info-text">{systemInfo ? systemInfoText(systemInfo) : t("common.loading")}</pre>
+        <InfoRow label={t("logs.forBugReports")}>
           <button onClick={copySystemInfo} class="btn-compact" disabled={!systemInfo}>
-            Copy system info
+            {t("logs.copySystemInfo")}
           </button>
         </InfoRow>
       </SettingsSection>

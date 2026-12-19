@@ -1,7 +1,7 @@
 use crate::app::settings::{self, AppSettings};
 use crate::app::state::AppState;
 use crate::g6_spec::{MicLevel, MicMonitoring, MicMonitoringChoice, RecordingSource};
-use tauri::State;
+use tauri::{AppHandle, State};
 
 #[tauri::command]
 pub fn get_app_settings(state: State<AppState>) -> AppSettings {
@@ -16,6 +16,28 @@ pub fn set_close_to_tray(state: State<AppState>, enabled: bool) -> Result<AppSet
     settings::save(&updated)?;
     *current = updated.clone();
     log::info!("Setting changed: close_to_tray={}", enabled);
+    Ok(updated)
+}
+
+#[tauri::command]
+pub fn set_language(
+    app: AppHandle,
+    state: State<AppState>,
+    language: String,
+) -> Result<AppSettings, String> {
+    if !settings::is_supported_language(&language) {
+        return Err(format!("Unsupported language: {language}"));
+    }
+    let updated = {
+        let mut current = state.settings.lock().unwrap();
+        let mut updated = current.clone();
+        updated.language = language.clone();
+        settings::save(&updated)?;
+        *current = updated.clone();
+        updated
+    };
+    log::info!("Setting changed: language={language}");
+    crate::app::tray::sync_output_state(&app);
     Ok(updated)
 }
 

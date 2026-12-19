@@ -1,6 +1,7 @@
 import type { AppRoute } from "../../app/routes";
 import type { ComponentChildren } from "preact";
 import { IconCopy, IconMinus, IconSquare, IconX } from "@tabler/icons-preact";
+import { useI18n, type TranslationKey } from "../../i18n";
 
 interface AppShellProps {
   activeTab: AppRoute;
@@ -15,13 +16,14 @@ interface AppShellProps {
   children: ComponentChildren;
 }
 
-const TABS: { route: AppRoute; label: string }[] = [
-  { route: "status", label: "Status" },
-  { route: "sound", label: "Sound" },
-  { route: "eq", label: "EQ" },
-  { route: "mic", label: "Mic" },
-  { route: "device", label: "Device" },
-  { route: "settings", label: "Settings" },
+const TABS: { route: AppRoute; labelKey: TranslationKey }[] = [
+  { route: "status", labelKey: "tab.status" },
+  { route: "profiles", labelKey: "tab.profiles" },
+  { route: "sound", labelKey: "tab.sound" },
+  { route: "eq", labelKey: "tab.eq" },
+  { route: "mic", labelKey: "tab.mic" },
+  { route: "device", labelKey: "tab.device" },
+  { route: "settings", labelKey: "tab.settings" },
 ];
 
 export function AppShell({
@@ -36,6 +38,7 @@ export function AppShell({
   onResizeMouseDown,
   children,
 }: AppShellProps) {
+  const { t } = useI18n();
   const activeIndex = TABS.findIndex((tab) => tab.route === activeTab);
   return (
     <div class="app-shell">
@@ -53,17 +56,17 @@ export function AppShell({
       >
         <div class="title-bar-title">Rusty G6</div>
         <div class="title-bar-controls">
-          <button class="title-bar-button minimize" onClick={onMinimize} aria-label="Minimize window">
+          <button class="title-bar-button minimize" onClick={onMinimize} aria-label={t("window.minimize")}>
             <IconMinus size={14} stroke={2.3} aria-hidden="true" />
           </button>
-          <button class="title-bar-button" onClick={onToggleMaximize} aria-label="Maximize or restore window">
+          <button class="title-bar-button" onClick={onToggleMaximize} aria-label={t("window.maximize")}>
             {isMaximized ? (
               <IconCopy size={13} stroke={2.3} aria-hidden="true" />
             ) : (
               <IconSquare size={13} stroke={2.3} aria-hidden="true" />
             )}
           </button>
-          <button class="title-bar-button close" onClick={onClose} aria-label="Close application">
+          <button class="title-bar-button close" onClick={onClose} aria-label={t("window.close")}>
             <IconX size={14} stroke={2.3} aria-hidden="true" />
           </button>
         </div>
@@ -79,7 +82,7 @@ export function AppShell({
                 aria-current={activeTab === tab.route ? "page" : undefined}
                 onClick={() => onNavigate(tab.route)}
               >
-                {tab.label}
+                {t(tab.labelKey)}
               </button>
             ))}
             {activeIndex >= 0 && (

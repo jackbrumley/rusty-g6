@@ -32,7 +32,7 @@ pub fn build(app: &tauri::App<tauri::Wry>, icon: Image<'static>) -> Result<(), t
             MenuItem::with_id(
                 app,
                 menu_item_id(item),
-                item.label(initial),
+                item.label(initial, "en"),
                 item.enabled(initial),
                 None::<&str>,
             )
@@ -78,12 +78,17 @@ pub fn build(app: &tauri::App<tauri::Wry>, icon: Image<'static>) -> Result<(), t
 }
 
 /// Relabels the output item.
-pub fn set_output_state(app_handle: &tauri::AppHandle, output: TrayOutputState) {
+pub fn set_tray_state(
+    app_handle: &tauri::AppHandle,
+    output: TrayOutputState,
+    _profiles: Vec<super::TrayProfileItem>,
+    language: &str,
+) {
     let Some(item) = app_handle.try_state::<OutputMenuItem>() else {
         return;
     };
     let item = &item.0;
-    let label = TrayMenuItem::SwitchOutput.label(output);
+    let label = TrayMenuItem::SwitchOutput.label(output, language);
     if let Err(error) = item.set_text(label) {
         log::warn!("Failed to relabel the tray output item: {}", error);
     }

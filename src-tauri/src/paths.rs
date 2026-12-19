@@ -32,6 +32,11 @@ pub fn settings_file() -> Result<PathBuf, String> {
     Ok(config_root()?.join("settings.json"))
 }
 
+/// `~/.config/rusty-g6/profiles.json`, not created.
+pub fn profiles_file() -> Result<PathBuf, String> {
+    Ok(config_root()?.join("profiles.json"))
+}
+
 /// `~/.config/rusty-g6/debug`, created: session, last-session and update logs.
 pub fn debug_dir() -> Result<PathBuf, String> {
     let dir = config_root()?.join("debug");

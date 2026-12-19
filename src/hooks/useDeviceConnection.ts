@@ -4,39 +4,37 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { IS_LINUX } from "../app/platform";
 import { logUiEvent } from "../app/uiLog";
 import { withTimeout } from "../app/withTimeout";
+import { translate, type Language, type TranslationKey } from "../i18n";
 import type { G6Settings, ToastType } from "../types/g6";
 
 const CONNECT_TIMEOUT_MS = 1000;
-// A read of an unresponsive G6 heals the handle (reopen, then USB reset)
-// before it fails, which takes a few seconds; the backend emits
-// "device-update" when it finishes either way.
 const READ_TIMEOUT_MS = 15000;
 
 export type DeviceConnection = ReturnType<typeof useDeviceConnection>;
 
-/// The G6 connection and the backend's cached settings. Connects when the
-/// device appears ("device-availability") and reloads the settings on every
-/// "device-update".
-export function useDeviceConnection(showToast: (message: string, type: ToastType, durationMs?: number) => void) {
+export function useDeviceConnection(
+  showToast: (message: string, type: ToastType, durationMs?: number) => void,
+  language: Language
+) {
   const [connected, setConnected] = useState(false);
-  const [status, setStatus] = useState("Disconnected");
+  const [statusKey, setStatusKey] = useState<TranslationKey>("status.disconnected");
   const [settings, setSettings] = useState<G6Settings | null>(null);
   const [permissionError, setPermissionError] = useState(false);
 
   const isConnectingRef = useRef(false);
   const connectedRef = useRef(false);
   const connectAttemptRef = useRef(0);
-  // Reloads overlap when changes come fast; only the newest may land, or an
-  // older answer would overwrite a newer one.
   const loadRequestRef = useRef(0);
+  const languageRef = useRef(language);
+  languageRef.current = language;
 
   useEffect(() => {
     connectedRef.current = connected;
   }, [connected]);
 
-  const showDisconnected = (statusText = "Disconnected") => {
+  const showDisconnected = (key: TranslationKey = "status.disconnected") => {
     setConnected(false);
-    setStatus(statusText);
+    setStatusKey(key);
     setSettings(null);
   };
 
@@ -52,7 +50,7 @@ export function useDeviceConnection(showToast: (message: string, type: ToastType
         return;
       }
       setConnected(true);
-      setStatus("Connected");
+      setStatusKey("status.connected");
       const loaded = await invoke<G6Settings>("get_device_settings");
       if (requestId === loadRequestRef.current) {
         setSettings(loaded);
@@ -85,7 +83,7 @@ export function useDeviceConnection(showToast: (message: string, type: ToastType
       }
       await logUiEvent("Connected to the G6");
       setConnected(true);
-      setStatus("Connected");
+      setStatusKey("status.connected");
       await loadSettings();
       void readDeviceStateSilently();
     } catch (error) {
@@ -95,7 +93,7 @@ export function useDeviceConnection(showToast: (message: string, type: ToastType
       const message = String(error);
       if (message.includes("Permission denied")) {
         setPermissionError(true);
-        showDisconnected("USB Permission Denied (Linux)");
+        showDisconnected("status.permissionDenied");
         await logUiEvent("Connection failed: USB permission denied");
       } else {
         showDisconnected();
@@ -112,24 +110,24 @@ export function useDeviceConnection(showToast: (message: string, type: ToastType
     try {
       await invoke("disconnect_device");
       await logUiEvent("Connection reset requested from Settings");
-      showDisconnected("Searching for device...");
-      showToast("Connection reset requested. Reconnecting...", "info", 2500);
+      showDisconnected("status.searching");
+      showToast(translate(languageRef.current, "toast.reconnecting"), "info", 2500);
       await connectDevice();
     } catch (error) {
-      showToast(`Failed to reset connection: ${error}`, "error");
+      showToast(translate(languageRef.current, "toast.resetFailed", { error: String(error) }), "error");
     }
   };
 
   const setupUsbPermissions = async () => {
     try {
-      showToast("Setting up USB permissions...", "info");
+      showToast(translate(languageRef.current, "toast.settingUpUsb"), "info");
       const result = await invoke<string>("setup_udev_rules");
       await logUiEvent("USB permissions setup command succeeded");
       showToast(result, "success", 5000);
       setPermissionError(false);
     } catch (error) {
       console.error("Failed to setup permissions:", error);
-      showToast(`Setup failed: ${error}`, "error");
+      showToast(translate(languageRef.current, "toast.usbSetupFailed", { error: String(error) }), "error");
     }
   };
 
@@ -159,7 +157,7 @@ export function useDeviceConnection(showToast: (message: string, type: ToastType
 
   return {
     connected,
-    status,
+    status: translate(language, statusKey),
     settings,
     permissionError,
     resetConnection,

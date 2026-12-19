@@ -66,6 +66,15 @@ pub fn run(launch: LaunchOptions, second_launch_shows_window: fn(&[String]) -> b
             set_eq_preamp,
             set_eq_band,
             set_eq_bands,
+            list_profiles,
+            save_current_profile,
+            apply_profile,
+            rename_profile,
+            delete_profile,
+            detect_windows_presets,
+            import_profiles_from_path,
+            import_profiles_dialog,
+            export_profile_dialog,
             get_app_version,
             get_recording_source,
             set_recording_source,
@@ -88,6 +97,7 @@ pub fn run(launch: LaunchOptions, second_launch_shows_window: fn(&[String]) -> b
             close_main_window,
             get_app_settings,
             set_close_to_tray,
+            set_language,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

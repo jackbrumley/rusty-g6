@@ -1,21 +1,26 @@
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { logUiEvent } from "../app/uiLog";
+import { translate, type Language } from "../i18n";
 import type { ToastType, UpdateCheckResult } from "../types/g6";
 
 const LATEST_RELEASE_URL = "https://github.com/jackbrumley/rusty-g6/releases/latest";
 
 export type Updates = ReturnType<typeof useUpdates>;
 
-/// Update checks (one in the background at start-up) and the in-app update.
-export function useUpdates(showToast: (message: string, type: ToastType, durationMs?: number) => void) {
+export function useUpdates(
+  showToast: (message: string, type: ToastType, durationMs?: number) => void,
+  language: Language
+) {
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [installingUpdate, setInstallingUpdate] = useState(false);
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [lastCheckedAt, setLastCheckedAt] = useState<number | null>(null);
+  const languageRef = useRef(language);
+  languageRef.current = language;
 
   const checkForUpdates = async (showUpToDateToast: boolean) => {
     if (checkingUpdates) {
@@ -33,14 +38,14 @@ export function useUpdates(showToast: (message: string, type: ToastType, duratio
       if (result.updateAvailable) {
         setShowUpdateModal(true);
       } else if (showUpToDateToast) {
-        showToast("You are already on the latest version.", "info");
+        showToast(translate(languageRef.current, "toast.upToDate"), "info");
       }
     } catch (error) {
       const message = String(error);
       setUpdateError(message);
       await logUiEvent(`Update check failed: ${message}`);
       if (showUpToDateToast) {
-        showToast(`Failed to check for updates: ${message}`, "error");
+        showToast(translate(languageRef.current, "toast.checkUpdatesFailed", { error: message }), "error");
       }
     } finally {
       setCheckingUpdates(false);
@@ -57,24 +62,22 @@ export function useUpdates(showToast: (message: string, type: ToastType, duratio
       await openUrl(releaseUrl);
       await logUiEvent(`Opened release page: ${releaseUrl}`);
     } catch (error) {
-      showToast(`Failed to open release page: ${error}`, "error");
+      showToast(translate(languageRef.current, "toast.openReleaseFailed", { error: String(error) }), "error");
     }
   };
 
-  // Re-runs the one-line installer in the background; the app exits and the
-  // installer relaunches the new version (see RELEASE_STANDARD.md).
   const installUpdate = async () => {
     if (installingUpdate) {
       return;
     }
     setInstallingUpdate(true);
     try {
-      showToast("Starting update... Rusty G6 will restart shortly.", "info");
+      showToast(translate(languageRef.current, "toast.startingUpdate"), "info");
       await logUiEvent(`Installing update to v${updateResult?.latestVersion ?? "latest"}`);
       await invoke("install_update");
     } catch (error) {
       setInstallingUpdate(false);
-      showToast(`Failed to start update: ${error}`, "error");
+      showToast(translate(languageRef.current, "toast.startUpdateFailed", { error: String(error) }), "error");
       await logUiEvent(`Failed to start update: ${error}`);
     }
   };
@@ -86,7 +89,7 @@ export function useUpdates(showToast: (message: string, type: ToastType, duratio
     updateAvailable: Boolean(updateResult?.updateAvailable),
     showUpdateModal,
     updateError,
-    lastCheckedLabel: lastCheckedLabel(lastCheckedAt),
+    lastCheckedLabel: formatLastChecked(lastCheckedAt, language),
     checkForUpdates,
     setShowUpdateModal,
     openLatestReleasePage,
@@ -94,21 +97,21 @@ export function useUpdates(showToast: (message: string, type: ToastType, duratio
   };
 }
 
-function lastCheckedLabel(lastCheckedAt: number | null): string {
+function formatLastChecked(lastCheckedAt: number | null, language: Language): string {
   if (!lastCheckedAt) {
-    return "Not checked yet";
+    return translate(language, "update.notChecked");
   }
   const elapsedMinutes = Math.floor((Date.now() - lastCheckedAt) / 60_000);
   if (elapsedMinutes < 1) {
-    return "Just now";
+    return translate(language, "update.justNow");
   }
   if (elapsedMinutes < 60) {
-    return `${elapsedMinutes} min ago`;
+    return translate(language, "update.minAgo", { count: elapsedMinutes });
   }
   const elapsedHours = Math.floor(elapsedMinutes / 60);
   if (elapsedHours < 24) {
-    return `${elapsedHours} hr ago`;
+    return translate(language, "update.hrAgo", { count: elapsedHours });
   }
   const elapsedDays = Math.floor(elapsedHours / 24);
-  return `${elapsedDays} day${elapsedDays === 1 ? "" : "s"} ago`;
+  return translate(language, elapsedDays === 1 ? "update.dayAgo" : "update.daysAgo", { count: elapsedDays });
 }

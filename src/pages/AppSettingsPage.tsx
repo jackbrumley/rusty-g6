@@ -1,3 +1,4 @@
+import { SelectControl } from "../components/controls/SelectControl";
 import { ToggleControl } from "../components/controls/ToggleControl";
 import { LogsBlock } from "../components/debug/LogsBlock";
 import { InfoRow } from "../components/ui/InfoRow";
@@ -6,6 +7,7 @@ import { SettingsSection } from "../components/ui/SettingsSection";
 import type { AppPreferences } from "../hooks/useAppPreferences";
 import type { DeviceConnection } from "../hooks/useDeviceConnection";
 import type { Updates } from "../hooks/useUpdates";
+import { LANGUAGE_OPTIONS, useI18n } from "../i18n";
 import type { ToastType } from "../types/g6";
 
 interface AppSettingsPageProps {
@@ -16,32 +18,39 @@ interface AppSettingsPageProps {
 }
 
 export function AppSettingsPage({ preferences, updates, connection, showToast }: AppSettingsPageProps) {
+  const { t } = useI18n();
   return (
     <SettingsPage>
-
-      <SettingsSection title="General">
+      <SettingsSection title={t("settings.general")}>
+        <SelectControl
+          label={t("settings.language")}
+          description={t("settings.languageDesc")}
+          value={preferences.language}
+          options={LANGUAGE_OPTIONS}
+          onChange={preferences.setLanguage}
+        />
         <ToggleControl
-          label="Start with the system"
+          label={t("settings.autostart")}
           checked={preferences.autostartEnabled}
           onChange={preferences.toggleAutostart}
         />
         <ToggleControl
-          label="Close to tray"
+          label={t("settings.closeToTray")}
           checked={preferences.closeToTray}
           onChange={preferences.toggleCloseToTray}
-          description="Closing the window keeps Rusty G6 in the tray. Quit from the tray menu."
+          description={t("settings.closeToTrayDesc")}
         />
       </SettingsSection>
 
-      <SettingsSection title="Updates">
+      <SettingsSection title={t("settings.updates")}>
         <InfoRow
           label={`v${preferences.appVersion || "1.0.x"}`}
-          value={`Checked ${updates.lastCheckedLabel.toLowerCase()}`}
+          value={t("settings.checked", { label: updates.lastCheckedLabel })}
           muted
         >
           {updates.updateAvailable && updates.updateResult && (
             <button onClick={() => updates.setShowUpdateModal(true)} class="btn-compact">
-              Get v{updates.updateResult.latestVersion}
+              {t("settings.getVersion", { version: updates.updateResult.latestVersion })}
             </button>
           )}
           <button
@@ -49,17 +58,17 @@ export function AppSettingsPage({ preferences, updates, connection, showToast }:
             class="btn-compact"
             disabled={updates.checkingUpdates}
           >
-            {updates.checkingUpdates ? "Checking..." : "Check"}
+            {t(updates.checkingUpdates ? "settings.checking" : "settings.check")}
           </button>
         </InfoRow>
       </SettingsSection>
 
       <LogsBlock showToast={showToast} />
 
-      <SettingsSection title="Device">
-        <InfoRow label="Connection">
+      <SettingsSection title={t("settings.device")}>
+        <InfoRow label={t("settings.connection")}>
           <button onClick={connection.resetConnection} class="btn-compact">
-            Reconnect
+            {t("settings.reconnect")}
           </button>
         </InfoRow>
       </SettingsSection>

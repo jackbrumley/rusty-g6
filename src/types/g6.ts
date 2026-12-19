@@ -171,6 +171,7 @@ export interface UpdateCheckResult {
 /// Backend settings (`app::settings::AppSettings`).
 export interface AppSettings {
   close_to_tray: boolean;
+  language: string;
   log_level: string;
   recording_source: RecordingSource;
   mic_level_db: number | null;

@@ -49,7 +49,11 @@ pub fn run_setup(
         }
     };
     crate::app::session_log::apply_log_level(&settings.log_level);
-    app.manage(crate::app::state::create_app_state(settings));
+    let profiles = crate::app::profiles::load().unwrap_or_else(|error| {
+        log::error!("PROFILES_LOAD_FAILED {error}");
+        crate::app::profiles::ProfilesStore::default()
+    });
+    app.manage(crate::app::state::create_app_state(settings, profiles));
     #[cfg(target_os = "linux")]
     app.state::<AppState>().mixer.start(app.handle().clone());
 

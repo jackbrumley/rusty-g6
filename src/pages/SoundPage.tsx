@@ -1,4 +1,5 @@
 import { EffectControl } from "../components/controls/EffectControl";
+import { ProfileQuickBar } from "../components/controls/ProfileQuickBar";
 import { SelectControl } from "../components/controls/SelectControl";
 import { ToggleControl } from "../components/controls/ToggleControl";
 import { DeviceRequired } from "../components/ui/DeviceRequired";
@@ -6,60 +7,75 @@ import { SettingsPage } from "../components/ui/SettingsPage";
 import { SettingsSection } from "../components/ui/SettingsSection";
 import { Tooltip } from "../components/ui/Tooltip";
 import type { DeviceSettingsActions } from "../hooks/useDeviceSettings";
+import type { ProfilesActions } from "../hooks/useProfiles";
+import { useI18n, type TranslationKey } from "../i18n";
 import { DECODER_MODES, SBX_EFFECTS, type G6Settings } from "../types/g6";
 
 interface SoundPageProps {
   settings: G6Settings | null;
   actions: DeviceSettingsActions;
+  profiles: ProfilesActions;
   onGoToStatus: () => void;
+  onGoToProfiles: () => void;
 }
 
-export function SoundPage({ settings, actions, onGoToStatus }: SoundPageProps) {
+export function SoundPage({ settings, actions, profiles, onGoToStatus, onGoToProfiles }: SoundPageProps) {
+  const { t } = useI18n();
   return (
     <>
       <DeviceRequired settings={settings} onGoToStatus={onGoToStatus}>
         {settings && (
           <SettingsPage>
-            <SettingsSection title="Output">
+            <ProfileQuickBar profiles={profiles} mode="sbx" onManage={onGoToProfiles} />
+            <SettingsSection title={t("sound.output")}>
               <div class="control-row">
-                <span class="control-label">Playing on</span>
-                <span class="control-value">{settings.output}</span>
-                <Tooltip text={`Switches the G6 to its ${settings.output === "Speakers" ? "headphone" : "speaker"} output.`}>
+                <span class="control-label">{t("sound.playingOn")}</span>
+                <span class="control-value">
+                  {t(settings.output === "Speakers" ? "common.speakers" : "common.headphones")}
+                </span>
+                <Tooltip
+                  text={t(
+                    settings.output === "Speakers" ? "sound.switchToHeadphonesTip" : "sound.switchToSpeakersTip"
+                  )}
+                >
                   <button onClick={actions.toggleOutput} class="btn-compact">
-                    Switch
+                    {t("common.switch")}
                   </button>
                 </Tooltip>
               </div>
             </SettingsSection>
 
-            <SettingsSection title="Decoder">
+            <SettingsSection title={t("sound.decoder")}>
               <SelectControl
-                label="Dynamic range"
-                description="For Dolby and DTS sound. Night evens out loud and quiet parts for late listening."
+                label={t("sound.dynamicRange")}
+                description={t("sound.dynamicRangeDesc")}
                 value={settings.decoder_mode}
-                options={DECODER_MODES}
+                options={DECODER_MODES.map(({ id }) => ({
+                  id,
+                  name: t(`sound.decoder.${id}` as TranslationKey),
+                }))}
                 onChange={actions.setDecoderMode}
               />
             </SettingsSection>
 
-            <SettingsSection title="SBX">
+            <SettingsSection title={t("sound.sbx")}>
               <ToggleControl
-                label="SBX"
+                label={t("sound.sbx")}
                 checked={settings.sbx_enabled}
-                description="Master switch for the effects below."
+                description={t("sound.sbxDesc")}
                 onChange={actions.setSbxEnabled}
               />
               <ToggleControl
-                label="Scout Mode"
+                label={t("sound.scoutMode")}
                 checked={settings.scout_mode_enabled}
-                description="Brings out footsteps and other game cues. Turns SBX off."
+                description={t("sound.scoutModeDesc")}
                 onChange={actions.setScoutModeEnabled}
               />
               {SBX_EFFECTS.map((effect) => (
                 <EffectControl
                   key={effect.id}
-                  name={effect.name}
-                  description={effect.description}
+                  name={t(`sound.effect.${effect.id}.name` as TranslationKey)}
+                  description={t(`sound.effect.${effect.id}.desc` as TranslationKey)}
                   enabled={settings.effects[effect.id].enabled}
                   level={settings.effects[effect.id].level}
                   onToggle={(enabled) => actions.setEffectEnabled(effect.id, enabled)}

@@ -23,6 +23,7 @@ impl std::error::Error for DeviceUnresponsive {}
 
 mod connection;
 mod listener;
+mod profile_apply;
 mod setters;
 mod state_read;
 mod transport;

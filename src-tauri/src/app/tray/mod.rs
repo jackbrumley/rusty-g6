@@ -36,6 +36,14 @@ pub enum TrayOutputState {
     Current(OutputDevice),
 }
 
+/// Summary of one profile shown in the tray quick-switch submenu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrayProfileItem {
+    pub id: String,
+    pub name: String,
+    pub active: bool,
+}
+
 /// The tray menu, in display order. Both tray backends build their menu from
 /// this list and route selections through `handle_menu_item`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,18 +55,56 @@ enum TrayMenuItem {
 }
 
 impl TrayMenuItem {
+    #[cfg(any(not(target_os = "linux"), test))]
     const ALL: [Self; 3] = [Self::Open, Self::SwitchOutput, Self::Quit];
 
-    fn label(self, output: TrayOutputState) -> &'static str {
+    fn label(self, output: TrayOutputState, language: &str) -> &'static str {
+        let zh = language == "zh-CN";
         match self {
-            Self::Open => "Open Rusty G6",
+            Self::Open => {
+                if zh {
+                    "打开 Rusty G6"
+                } else {
+                    "Open Rusty G6"
+                }
+            }
             Self::SwitchOutput => match output {
-                TrayOutputState::Disconnected => "No G6 connected",
-                TrayOutputState::Unknown => "Switch Speakers/Headphones",
-                TrayOutputState::Current(OutputDevice::Speakers) => "Switch to Headphones",
-                TrayOutputState::Current(OutputDevice::Headphones) => "Switch to Speakers",
+                TrayOutputState::Disconnected => {
+                    if zh {
+                        "未连接 G6"
+                    } else {
+                        "No G6 connected"
+                    }
+                }
+                TrayOutputState::Unknown => {
+                    if zh {
+                        "切换扬声器/耳机"
+                    } else {
+                        "Switch Speakers/Headphones"
+                    }
+                }
+                TrayOutputState::Current(OutputDevice::Speakers) => {
+                    if zh {
+                        "切换到耳机"
+                    } else {
+                        "Switch to Headphones"
+                    }
+                }
+                TrayOutputState::Current(OutputDevice::Headphones) => {
+                    if zh {
+                        "切换到扬声器"
+                    } else {
+                        "Switch to Speakers"
+                    }
+                }
             },
-            Self::Quit => "Quit",
+            Self::Quit => {
+                if zh {
+                    "退出"
+                } else {
+                    "Quit"
+                }
+            }
         }
     }
 
@@ -68,6 +114,30 @@ impl TrayMenuItem {
             (Self::SwitchOutput, TrayOutputState::Disconnected)
         )
     }
+}
+
+pub fn profiles_menu_label(language: &str) -> &'static str {
+    if language == "zh-CN" {
+        "配置方案"
+    } else {
+        "Profiles"
+    }
+}
+
+pub fn no_profiles_label(language: &str) -> &'static str {
+    if language == "zh-CN" {
+        "暂无已保存配置"
+    } else {
+        "No saved profiles"
+    }
+}
+
+fn handle_profile_item(app_handle: &tauri::AppHandle, profile_id: String) {
+    let app_handle = app_handle.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        // Failures are logged inside apply_profile_by_id; the tray has nowhere to show them.
+        let _ = crate::app::commands::profiles::apply_profile_by_id(&app_handle, &profile_id);
+    });
 }
 
 fn handle_menu_item(app_handle: &tauri::AppHandle, item: TrayMenuItem) {
@@ -106,33 +176,55 @@ pub fn build_tray(app: &tauri::App<tauri::Wry>) -> Result<(), Box<dyn std::error
     Ok(())
 }
 
-/// Brings the tray's output item in line with the device. Called whenever
-/// the device connects, disconnects or reports a change.
+/// Brings the tray's output item and profile submenu in line with the device
+/// and saved profiles. Called whenever the device connects, disconnects,
+/// reports a change, or profiles are modified.
 pub fn sync_output_state(app_handle: &tauri::AppHandle) {
     let app_handle = app_handle.clone();
     tauri::async_runtime::spawn(async move {
         let reader = app_handle.clone();
-        let state = tauri::async_runtime::spawn_blocking(move || {
+        let snapshot = tauri::async_runtime::spawn_blocking(move || {
             let app_state = reader.state::<AppState>();
-            let manager = app_state.device_manager.lock().unwrap();
-            if !manager.is_connected() {
-                TrayOutputState::Disconnected
-            } else if !manager.is_state_confirmed() {
-                TrayOutputState::Unknown
-            } else {
-                TrayOutputState::Current(manager.get_settings().output)
-            }
+            let output_state = {
+                let manager = app_state.device_manager.lock().unwrap();
+                if !manager.is_connected() {
+                    TrayOutputState::Disconnected
+                } else if !manager.is_state_confirmed() {
+                    TrayOutputState::Unknown
+                } else {
+                    TrayOutputState::Current(manager.get_settings().output)
+                }
+            };
+            let profiles = {
+                let store = app_state.profiles.lock().unwrap();
+                let active_id = store.active_profile_id.as_deref();
+                store
+                    .profiles
+                    .iter()
+                    .map(|profile| TrayProfileItem {
+                        id: profile.id.clone(),
+                        name: if profile.include_eq && !profile.include_sbx {
+                            format!("{} [EQ]", profile.name)
+                        } else {
+                            profile.name.clone()
+                        },
+                        active: active_id == Some(profile.id.as_str()),
+                    })
+                    .collect::<Vec<_>>()
+            };
+            let language = app_state.settings.lock().unwrap().language.clone();
+            (output_state, profiles, language)
         })
         .await;
-        let Ok(state) = state else {
+        let Ok((state, profiles, language)) = snapshot else {
             return;
         };
 
         #[cfg(target_os = "linux")]
-        status_notifier::set_output_state(state).await;
+        status_notifier::set_tray_state(state, profiles, language).await;
 
         #[cfg(not(target_os = "linux"))]
-        system_tray::set_output_state(&app_handle, state);
+        system_tray::set_tray_state(&app_handle, state, profiles, &language);
     });
 }
 
@@ -266,8 +358,10 @@ mod tests {
         let item = TrayMenuItem::SwitchOutput;
         let speakers = TrayOutputState::Current(OutputDevice::Speakers);
         let headphones = TrayOutputState::Current(OutputDevice::Headphones);
-        assert_eq!(item.label(speakers), "Switch to Headphones");
-        assert_eq!(item.label(headphones), "Switch to Speakers");
+        assert_eq!(item.label(speakers, "en"), "Switch to Headphones");
+        assert_eq!(item.label(headphones, "en"), "Switch to Speakers");
+        assert_eq!(item.label(speakers, "zh-CN"), "切换到耳机");
+        assert_eq!(item.label(headphones, "zh-CN"), "切换到扬声器");
         assert!(item.enabled(speakers) && item.enabled(TrayOutputState::Unknown));
     }
 
@@ -275,7 +369,14 @@ mod tests {
     fn output_item_is_disabled_without_a_device() {
         let item = TrayMenuItem::SwitchOutput;
         assert!(!item.enabled(TrayOutputState::Disconnected));
-        assert_eq!(item.label(TrayOutputState::Disconnected), "No G6 connected");
+        assert_eq!(
+            item.label(TrayOutputState::Disconnected, "en"),
+            "No G6 connected"
+        );
+        assert_eq!(
+            item.label(TrayOutputState::Disconnected, "zh-CN"),
+            "未连接 G6"
+        );
         assert!(TrayMenuItem::Open.enabled(TrayOutputState::Disconnected));
         assert!(TrayMenuItem::Quit.enabled(TrayOutputState::Disconnected));
     }

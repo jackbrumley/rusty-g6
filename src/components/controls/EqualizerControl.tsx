@@ -1,3 +1,4 @@
+import { useI18n, type TranslationKey } from "../../i18n";
 import { EQ_GAIN_STEP_DB, EQ_PREAMP_LIMIT_DB, type EqualizerSettings } from "../../types/g6";
 import { EqualizerGraph } from "./EqualizerGraph";
 import { EQ_PRESETS, matchingPreset } from "./eqPresets";
@@ -17,8 +18,6 @@ interface EqualizerControlProps {
 
 const formatDb = (gainDb: number) => `${gainDb > 0 ? "+" : ""}${gainDb.toFixed(1)} dB`;
 
-/// The G6's 10-band graphic EQ for the active output: on/off, a preset
-/// picker, a draggable curve and the preamp.
 export function EqualizerControl({
   equalizer,
   onSetEnabled,
@@ -26,6 +25,7 @@ export function EqualizerControl({
   onSetBand,
   onSetBands,
 }: EqualizerControlProps) {
+  const { t } = useI18n();
   const enabled = equalizer.enabled;
   const preset = matchingPreset(equalizer.band_gains_db);
 
@@ -38,34 +38,34 @@ export function EqualizerControl({
 
   return (
     <SettingsPage>
-      <SettingsSection title="Equalizer">
+      <SettingsSection title={t("eq.title")}>
         <ToggleControl
-          label="Equalizer"
+          label={t("eq.title")}
           checked={enabled}
           onChange={onSetEnabled}
         />
         <SelectControl
-          label="Preset"
+          label={t("eq.preset")}
           value={preset?.id ?? null}
-          placeholder="Custom"
-          options={EQ_PRESETS.map(({ id, name }) => ({ id, name }))}
+          placeholder={t("common.custom")}
+          options={EQ_PRESETS.map(({ id }) => ({ id, name: t(`eq.preset.${id}` as TranslationKey) }))}
           onChange={choosePreset}
         />
         <SliderControl
-          label="Preamp"
+          label={t("eq.preamp")}
           value={equalizer.preamp_db}
           min={-EQ_PREAMP_LIMIT_DB}
           max={EQ_PREAMP_LIMIT_DB}
           step={EQ_GAIN_STEP_DB}
           formatValue={formatDb}
-          description="Turn this down if boosted bands distort."
+          description={t("eq.preampDesc")}
           onChange={onSetPreamp}
         />
       </SettingsSection>
 
-      <SettingsSection title="Curve">
+      <SettingsSection title={t("eq.curve")}>
         <EqualizerGraph gainsDb={equalizer.band_gains_db} onSetBand={onSetBand} />
-        <p class="info-note eq-hint">Drag a point to change that band. Double-click a point to reset it.</p>
+        <p class="info-note eq-hint">{t("eq.hint")}</p>
       </SettingsSection>
     </SettingsPage>
   );
